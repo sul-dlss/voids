@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    voids (3.0.0)
+    voids (4.0.0)
       activemodel (>= 6.0)
       activesupport (>= 6.0)
       zeitwerk

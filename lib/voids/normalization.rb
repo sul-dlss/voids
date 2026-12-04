@@ -12,7 +12,8 @@ module Voids
     class_methods do
       def normalizes(*names, with:, apply_to_nil: false)
         names.each do |name|
-          _normalizations[name.to_s] = { normalizer: with, apply_to_nil: apply_to_nil }
+          # Reassign rather than mutate so each class keeps its own registry.
+          self._normalizations = _normalizations.merge(name.to_s => { normalizer: with, apply_to_nil: apply_to_nil })
 
           define_method("#{name}=") do |value|
             normalized_value = self.class.normalize_value_for(name, value)
