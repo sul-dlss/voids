@@ -374,4 +374,89 @@ RSpec.describe Voids::NestedAttributes do
       expect(form.images[3].url).to eq('new.jpg')
     end
   end
+
+  describe 'blank attributes for has_one' do
+    let(:form_class) do
+      Class.new(Voids::Base) do
+        has_one :photo
+      end
+    end
+
+    before do
+      stub_const('PhotoForm', Class.new(Voids::Base) { attribute :url, :string })
+    end
+
+    it 'builds an empty form for an empty hash, as ActiveRecord does' do
+      form = form_class.new(photo_attributes: {})
+
+      expect(form.photo).to be_a(PhotoForm)
+      expect(form.photo.url).to be_nil
+    end
+
+    it 'leaves the association alone for nil' do
+      form = form_class.new
+
+      form.photo_attributes = nil
+
+      expect(form.photo).to be_nil
+    end
+  end
+
+  describe 'on_assign: :replace for has_many' do
+    let(:form_class) do
+      Class.new(Voids::Base) do
+        has_many :images, on_assign: :replace
+      end
+    end
+
+    before do
+      stub_const('ImageForm', Class.new(Voids::Base) do
+        attribute :id, :integer
+        attribute :url, :string
+      end)
+    end
+
+    it 'replaces the existing rows rather than appending to them' do
+      form = form_class.new(images_attributes: [{ url: 'old.jpg' }])
+
+      form.images_attributes = [{ url: 'new.jpg' }]
+
+      expect(form.images.map(&:url)).to eq(['new.jpg'])
+    end
+
+    it 'replaces rows with matching ids rather than updating them' do
+      form = form_class.new(images_attributes: [{ id: 1, url: 'old.jpg' }, { id: 2, url: 'other.jpg' }])
+
+      form.images_attributes = [{ id: 1, url: 'new.jpg' }]
+
+      expect(form.images.map { |image| [image.id, image.url] }).to eq([[1, 'new.jpg']])
+    end
+
+    it 'empties the collection when given no rows' do
+      form = form_class.new(images_attributes: [{ url: 'old.jpg' }])
+
+      form.images_attributes = []
+
+      expect(form.images).to be_empty
+    end
+
+    it 'keeps merging by default' do
+      merging_class = Class.new(Voids::Base) { has_many :images }
+      form = merging_class.new(images_attributes: [{ url: 'old.jpg' }])
+
+      form.images_attributes = [{ url: 'new.jpg' }]
+
+      expect(form.images.map(&:url)).to eq(%w[old.jpg new.jpg])
+    end
+
+    it 'rejects unknown on_assign values' do
+      expect { Class.new(Voids::Base) { has_many :images, on_assign: :append } }
+        .to raise_error(ArgumentError, /on_assign/)
+    end
+
+    it 'is not available for has_one' do
+      expect { Class.new(Voids::Base) { has_one :image, on_assign: :replace } }
+        .to raise_error(ArgumentError, /on_assign/)
+    end
+  end
 end

@@ -135,4 +135,45 @@ RSpec.describe 'Attributes extraction' do
       expect(form.attributes).to eq('title' => 'test')
     end
   end
+
+  describe '#serializable_hash' do
+    let(:form_class) do
+      Class.new(Voids::Base) do
+        attribute :name, :string
+        attribute :note, :string
+        has_many :items
+      end
+    end
+
+    before do
+      stub_const('ItemForm', Class.new(Voids::Base) { attribute :value, :string })
+    end
+
+    it 'returns the attributes, including nested attributes, in the shape `new` accepts' do
+      form = form_class.new(name: 'test', items_attributes: [{ value: 'one' }])
+
+      expect(form.serializable_hash).to eq(
+        'name' => 'test', 'note' => nil, 'items_attributes' => [{ 'value' => 'one' }]
+      )
+      expect(form_class.new(form.serializable_hash).items.map(&:value)).to eq(['one'])
+    end
+
+    it 'supports only' do
+      form = form_class.new(name: 'test', note: 'a note')
+
+      expect(form.serializable_hash(only: %i[name])).to eq('name' => 'test')
+    end
+
+    it 'supports except' do
+      form = form_class.new(name: 'test', note: 'a note')
+
+      expect(form.serializable_hash(except: %i[note items_attributes])).to eq('name' => 'test')
+    end
+
+    it 'serializes to JSON through as_json' do
+      form = form_class.new(name: 'test')
+
+      expect(form.as_json).to eq('name' => 'test', 'note' => nil, 'items_attributes' => [])
+    end
+  end
 end

@@ -5,6 +5,7 @@ require 'active_support/concern'
 require 'active_support/core_ext/string/inflections'
 require 'active_support/core_ext/array/extract_options'
 require 'active_support/core_ext/object/blank'
+require 'active_support/core_ext/object/json'
 require 'zeitwerk'
 
 # Autoload gem internals.

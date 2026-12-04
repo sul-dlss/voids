@@ -150,6 +150,40 @@ Notes:
 2. `reverse` returns a reversed array view and does not mutate the underlying proxy order.
 3. `to_a` is still available when explicit array conversion is desired.
 
+Declare several associations that share options in one call:
+
+```ruby
+class PostForm < Voids::Base
+  has_many :images, :tags, allow_destroy: true
+  has_one :cover_photo, :author
+end
+```
+
+`class_name:` names a single class, so it can only be given with a single association.
+
+### Prepopulating blank nested forms
+
+Opt associations in with `prepopulate:`, then call `prepopulate!` before rendering, so the
+form shows blank rows to fill in:
+
+```ruby
+class PostForm < Voids::Base
+  has_many :images, prepopulate: 2     # at least two rows
+  has_many :tags, prepopulate: true    # at least one row
+  has_one :cover_photo, prepopulate: true
+  has_many :comments                   # left alone
+end
+
+form = PostForm.new.prepopulate!
+form.images.count # 2
+form.tags.count # 1
+form.cover_photo # a blank CoverPhotoForm
+```
+
+`prepopulate!` keeps rows already present (topping up `has_many` rows to the count) and
+recurses into every nested form, so nested forms with their own `prepopulate:` options are
+prepopulated too. It returns the form.
+
 ### Nested attributes from params
 
 ```ruby
@@ -238,6 +272,17 @@ form.attributes
 Post.create!(form.attributes) # works with accepts_nested_attributes_for
 ```
 
+`serializable_hash` (and `as_json`) return the same hash, with optional `only:` and
+`except:`, in the shape `new` accepts (e.g., for an ActiveJob serializer):
+
+```ruby
+PostForm.new(form.serializable_hash) # rebuilt through the *_attributes= writers
+form.serializable_hash(only: [:title]) # => { "title" => "test" }
+```
+
+Rebuilding a form this way replays the nested writers, so `reject_if` and `_destroy`
+apply just as they do to submitted params: rows they would drop are dropped again.
+
 ### ID tracking in nested forms
 
 When editing existing records, nested forms update by id:
@@ -254,6 +299,23 @@ form.images_attributes = [
 form.images.count # 4 (3 original + 1 new)
 form.images[0].url # "updated.jpg"
 ```
+
+To have `*_attributes=` replace the collection instead (useful when rows are removed in
+the browser rather than marked with `_destroy`), pass `on_assign: :replace`:
+
+```ruby
+class PostForm < Voids::Base
+  has_many :images, on_assign: :replace
+end
+
+form.images_attributes = [{ url: "only.jpg" }]
+form.images.count # 1
+
+form.images_attributes = []
+form.images.count # 0
+```
+
+`on_assign:` is `:merge` by default and is only available for `has_many`.
 
 Use `primary_key` option for non-id identifiers:
 
@@ -333,6 +395,10 @@ Attributes can be passed positionally or as keywords; `:changes_applied` is
 never treated as an attribute. Nested forms assigned through `*_attributes=`
 writers still reset their own dirty tracking, since those writers follow the
 Rails setter convention and take no options.
+
+Resetting dirty tracking doesn't evaluate defaults nobody has read: a default
+such as `default: -> { SecureRandom.uuid }` runs once, when the attribute is
+first read, not every time a form is built.
 
 ### Normalization
 

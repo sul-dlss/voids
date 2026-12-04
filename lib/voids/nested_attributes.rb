@@ -41,7 +41,8 @@ module Voids
     end
 
     def assign_nested_attributes_for_one_to_one_association(association_name, attributes)
-      return if attributes.blank?
+      # As in ActiveRecord, an empty hash builds an empty form; only nil leaves the association alone.
+      return if attributes.nil?
 
       association = self.class.associations[association_name.to_s]
       options = self.class.nested_attributes_options[association_name.to_s] || {}
@@ -65,11 +66,12 @@ module Voids
     end
 
     def assign_nested_attributes_for_collection_association(association_name, attributes)
+      options = self.class.nested_attributes_options[association_name.to_s] || {}
+      public_send(association_name).clear if options[:on_assign] == :replace
       return if attributes.blank?
 
       attributes_collection = attributes.is_a?(Hash) ? attributes.values : attributes
       association = self.class.associations[association_name.to_s]
-      options = self.class.nested_attributes_options[association_name.to_s] || {}
       association[:class_name].constantize
       collection = public_send(association_name)
       primary_key = (options[:primary_key] || association[:primary_key] || 'id').to_s
