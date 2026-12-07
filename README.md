@@ -142,6 +142,9 @@ form.images.count # 1
 form.images.any? # true/false
 form.images.any? { |image| image.url.present? } # true/false
 form.images.reverse # array in reverse order
+form.images.last # the last image
+form.images - blank_images # array, as with ActiveRecord collections (also +, &, |)
+form.images.delete(image) # removes it from the collection
 ```
 
 Notes:
@@ -149,6 +152,7 @@ Notes:
 1. `any?` supports both no-block and block forms.
 2. `reverse` returns a reversed array view and does not mutate the underlying proxy order.
 3. `to_a` is still available when explicit array conversion is desired.
+4. `dup` returns a copy with its own records, so changing the copy leaves the form's collection alone.
 
 Declare several associations that share options in one call:
 
@@ -316,6 +320,13 @@ form.images.count # 0
 ```
 
 `on_assign:` is `:merge` by default and is only available for `has_many`.
+
+As in ActiveRecord, `reject_if: :all_blank` ignores rows whose values (other than `_destroy`)
+are all blank, for `has_many` and `has_one`:
+
+```ruby
+has_many :images, reject_if: :all_blank
+```
 
 Use `primary_key` option for non-id identifiers:
 
@@ -536,6 +547,48 @@ en:
             title:
               blank: "must be provided"
 ```
+
+#### strong parameters
+
+Include `Voids::PermittedParams` to derive strong parameters from a form's attributes and
+nested forms (which are listed with their own permitted params when they include it too):
+
+```ruby
+class PostForm < Voids::Base
+  include Voids::PermittedParams
+
+  attribute :id, :integer
+  attribute :title, :string
+  attribute :tags, array: true, default: -> { [] }
+  has_many :images
+
+  def self.immutable_attributes
+    [:id]
+  end
+end
+
+PostForm.permitted_params # => [:title, { tags: [] }, { images_attributes: [:url] }]
+
+# In a controller: {} if the form params are absent, or a 400 (ParameterMissing) with required: true
+PostForm.new(PostForm.params_from(params, required: true))
+```
+
+`params_from` uses `permit` rather than `expect`, which drops the indexed nested hashes that
+`fields_for` submits. Attributes without a type are assumed to be arrays.
+
+#### passing forms to jobs
+
+`Voids::FormSerializer` is an ActiveJob serializer, so jobs can take forms as arguments and get
+the same form class back:
+
+```ruby
+# config/initializers/custom_serializers.rb
+require 'voids/form_serializer'
+Rails.application.config.active_job.custom_serializers << Voids::FormSerializer
+```
+
+Subclass it to serialize only some forms (override `klass`) or to change what is stored
+(override the private `serializable_attributes(form)`).
 
 ## License
 

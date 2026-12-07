@@ -112,16 +112,7 @@ module Voids
                 new_attributes.stringify_keys
               end
 
-      attrs.each do |key, value|
-        if key.end_with?('_attributes')
-          association_name = key.delete_suffix('_attributes')
-          send("#{association_name}_attributes=", value)
-        elsif key == '_destroy'
-          self._destroy = value
-        else
-          public_send("#{key}=", value)
-        end
-      end
+      attrs.each { |key, value| assign_attribute(key, value) }
 
       self.changes_applied if changes_applied
     end
@@ -255,6 +246,14 @@ module Voids
     end
 
     private
+
+    # As in ActiveModel, an attribute (or nested *_attributes) without a writer is an UnknownAttributeError.
+    def assign_attribute(key, value)
+      setter = :"#{key}="
+      raise ActiveModel::UnknownAttributeError.new(self, key) unless respond_to?(setter)
+
+      public_send(setter, value)
+    end
 
     def nested_forms_valid?(context)
       all_valid = true

@@ -375,6 +375,52 @@ RSpec.describe Voids::NestedAttributes do
     end
   end
 
+  describe 'reject_if: :all_blank, as in ActiveRecord' do
+    before do
+      stub_const('ImageForm', Class.new(Voids::Base) do
+        attribute :url, :string
+        attribute :caption, :string
+      end)
+      stub_const('PhotoForm', Class.new(Voids::Base) { attribute :url, :string })
+    end
+
+    it 'rejects has_many rows whose values, other than _destroy, are all blank' do
+      form = Class.new(Voids::Base) { has_many :images, reject_if: :all_blank }.new(
+        images_attributes: [{ url: '', caption: nil, _destroy: '0' }, { url: 'a.jpg', caption: '' }]
+      )
+
+      expect(form.images.map(&:url)).to eq(['a.jpg'])
+    end
+
+    it 'calls a zero-argument reject_if method without the attributes, as ActiveRecord does' do
+      form_class = Class.new(Voids::Base) do
+        attr_accessor :skip
+
+        has_one :photo, reject_if: :skip_photo?
+        has_many :images, reject_if: :skip_photo?
+
+        private
+
+        def skip_photo?
+          skip
+        end
+      end
+
+      skipping = form_class.new.tap { |form| form.skip = true }
+      skipping.assign_attributes(photo_attributes: { url: 'a.jpg' }, images_attributes: [{ url: 'b.jpg' }])
+      keeping = form_class.new(photo_attributes: { url: 'a.jpg' })
+
+      expect([skipping.photo, skipping.images.size]).to eq([nil, 0])
+      expect(keeping.photo.url).to eq('a.jpg')
+    end
+
+    it 'rejects an all-blank has_one' do
+      form = Class.new(Voids::Base) { has_one :photo, reject_if: :all_blank }.new(photo_attributes: { url: '' })
+
+      expect(form.photo).to be_nil
+    end
+  end
+
   describe 'blank attributes for has_one' do
     let(:form_class) do
       Class.new(Voids::Base) do

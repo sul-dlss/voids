@@ -11,6 +11,11 @@
 - Add `#serializable_hash` (with `only:`/`except:`) and `#as_json`, returning `attributes` in the shape `new` accepts. Rebuilding a form from it replays the `*_attributes=` writers, so `reject_if` and `_destroy` apply as they do to params.
 - **Breaking:** assigning an empty hash to a `has_one` writer (`photo_attributes = {}`) now builds an empty nested form, as ActiveRecord does; only `nil` leaves the association alone. It used to be ignored.
 - Fix `validate` skipping `before_validation`/`after_validation` callbacks and nested validation: ActiveModel aliases it to its own `valid?`, so it now aliases Voids' `valid?`.
+- **Breaking:** assigning an unknown attribute (or `*_attributes` for an undeclared association) raises `ActiveModel::UnknownAttributeError`, as ActiveModel does, instead of `NoMethodError`.
+- `has_many` collections support `-`, `+`, `&`, and `|` (returning arrays), `delete(*records)`, and `last`, as ActiveRecord collections do, and `dup` makes a copy with its own records (it used to share them).
+- Support `reject_if: :all_blank`, as in ActiveRecord, and apply `reject_if` to `has_one` as well as `has_many`.
+- Add opt-in `Voids::PermittedParams` (`permitted_params`, `immutable_attributes`, and `params_from(params, required:)`) for strong parameters in Rails apps, listing nested forms' params recursively.
+- Add opt-in `Voids::FormSerializer` (`require 'voids/form_serializer'`), an ActiveJob serializer that passes forms to jobs as their own class.
 - Fix `normalizes` sharing one registry across every class, so a normalizer declared in one class no longer replaces another class's normalizer for the same attribute name.
 
 # [3.0.0] - 2026-09-21
