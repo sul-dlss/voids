@@ -5,6 +5,7 @@ module Voids
   class Base
     include ActiveModel::Model
     include ActiveModel::Attributes
+    include Voids::ArrayAttributes
     include ActiveModel::Validations
     include ActiveModel::Dirty
     include ActiveModel::Callbacks
@@ -12,8 +13,11 @@ module Voids
     include Voids::Normalization
     include Voids::Associations
     include Voids::NestedAttributes
+    include Voids::Prepopulation
 
     define_model_callbacks :validation
+
+    include Voids::BlankPruning
 
     def self.inherit_attributes_from(model_class, only: nil, except: nil)
       raise ArgumentError, 'cannot specify both :only and :except' if only && except
@@ -111,16 +115,7 @@ module Voids
                 new_attributes.stringify_keys
               end
 
-      attrs.each do |key, value|
-        if key.end_with?('_attributes')
-          association_name = key.delete_suffix('_attributes')
-          send("#{association_name}_attributes=", value)
-        elsif key == '_destroy'
-          self._destroy = value
-        else
-          public_send("#{key}=", value)
-        end
-      end
+      attrs.each { |key, value| assign_attribute(key, value) }
 
       self.changes_applied if changes_applied
     end
@@ -194,6 +189,9 @@ module Voids
         parent_valid && nested_valid
       end
     end
+    # ActiveModel aliases `validate` to its own `valid?`, which would skip the callbacks and
+    # nested validation above.
+    alias validate valid?
 
     def model_attributes
       attribute_names.to_h do |name|
@@ -225,6 +223,22 @@ module Voids
       attrs
     end
 
+    # ActiveModel-style serialization of `attributes`, nested `*_attributes` included, in the
+    # shape `new` accepts (e.g., for ActiveJob serializers). Passing it back to `new` replays
+    # the `*_attributes=` writers, so `reject_if` and `_destroy` apply as they do to params.
+    # Supports the `only:` and `except:` options.
+    def serializable_hash(options = nil)
+      options ||= {}
+      hash = attributes
+      hash = hash.slice(*Array(options[:only]).map(&:to_s)) if options[:only]
+      hash = hash.except(*Array(options[:except]).map(&:to_s)) if options[:except]
+      hash
+    end
+
+    def as_json(options = nil)
+      serializable_hash(options).as_json
+    end
+
     def assignable_attributes(exclude: [:id])
       excluded_keys = Array(exclude).map(&:to_s)
       attributes.except(*excluded_keys)
@@ -235,6 +249,14 @@ module Voids
     end
 
     private
+
+    # As in ActiveModel, an attribute (or nested *_attributes) without a writer is an UnknownAttributeError.
+    def assign_attribute(key, value)
+      setter = :"#{key}="
+      raise ActiveModel::UnknownAttributeError.new(self, key) unless respond_to?(setter)
+
+      public_send(setter, value)
+    end
 
     def nested_forms_valid?(context)
       all_valid = true
@@ -260,6 +282,25 @@ module Voids
       end
 
       all_valid
+    end
+
+    # Overrides ActiveModel::Dirty's hook, which `changes_applied` uses to rebuild every
+    # attribute from its current value. That evaluates default procs nobody has read yet
+    # (for example, a SecureRandom default), so building a form would run them. Rebuild
+    # those as LazyDefaultAttributes instead; they are evaluated once, when first read.
+    def forget_attribute_assignments
+      @attributes = @attributes.map do |attribute|
+        default = unread_default_proc(attribute)
+        default ? LazyDefaultAttribute.new(attribute.name, default, attribute.type) : attribute.forgetting_assignment
+      end
+    end
+
+    def unread_default_proc(attribute)
+      return unless attribute.instance_of?(ActiveModel::Attribute::UserProvidedDefault)
+      return if attribute.instance_variable_defined?(:@memoized_value_before_type_cast)
+
+      default = attribute.send(:user_provided_value)
+      default if default.is_a?(Proc)
     end
 
     def copy_nested_errors(association_name, nested_form)

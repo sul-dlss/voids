@@ -204,4 +204,42 @@ RSpec.describe Voids::Associations do
       expect(form.images.to_a).to eq([replacement])
     end
   end
+
+  describe 'declaring several associations in one call' do
+    before do
+      stub_const('ImageForm', Class.new(Voids::Base) { attribute :url, :string })
+      stub_const('TagForm', Class.new(Voids::Base) { attribute :name, :string })
+      stub_const('PhotoForm', Class.new(Voids::Base) { attribute :url, :string })
+      stub_const('AuthorForm', Class.new(Voids::Base) { attribute :name, :string })
+    end
+
+    it 'declares each has_many with the shared options' do
+      form_class = Class.new(Voids::Base) do
+        has_many :images, :tags, reject_if: ->(attributes) { attributes.values.all?(&:blank?) }
+      end
+
+      form = form_class.new(images_attributes: [{ url: 'a.jpg' }, { url: '' }],
+                            tags_attributes: [{ name: '' }, { name: 'ruby' }])
+
+      expect(form.images.map(&:url)).to eq(['a.jpg'])
+      expect(form.tags.map(&:name)).to eq(['ruby'])
+    end
+
+    it 'declares each has_one' do
+      form_class = Class.new(Voids::Base) do
+        has_one :photo, :author
+      end
+
+      form = form_class.new(photo_attributes: { url: 'a.jpg' }, author_attributes: { name: 'Ada' })
+
+      expect(form.photo.url).to eq('a.jpg')
+      expect(form.author.name).to eq('Ada')
+    end
+
+    it 'rejects class_name for more than one association' do
+      expect do
+        Class.new(Voids::Base) { has_many :images, :tags, class_name: 'ImageForm' }
+      end.to raise_error(ArgumentError, /class_name/)
+    end
+  end
 end

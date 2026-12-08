@@ -11,6 +11,13 @@ module Voids
       @records_by_id = {}
     end
 
+    # A copy (e.g., from `dup`) gets its own records, so changing one collection doesn't change the other.
+    def initialize_copy(source)
+      super
+      @records = source.to_a.dup
+      @records_by_id = @records_by_id.dup
+    end
+
     def new(attributes = {})
       form_class = @class_name.constantize
       instance = form_class.new(attributes)
@@ -69,6 +76,24 @@ module Voids
       @records[index]
     end
 
+    def last(...)
+      @records.last(...)
+    end
+
+    # As on ActiveRecord collections, these return arrays (and take arrays, or another collection).
+    %i[- + & |].each do |operator|
+      define_method(operator) { |other| @records.public_send(operator, other) }
+    end
+
+    # Removes the given records from the collection.
+    # @return [Array] the removed records
+    def delete(*records)
+      records = records.flatten
+      @records -= records
+      reindex
+      records
+    end
+
     def clear
       @records.clear
       @records_by_id.clear
@@ -98,6 +123,15 @@ module Voids
 
     def errors
       @records.flat_map(&:errors)
+    end
+
+    private
+
+    # Rebuilds the id index from the records, the later of two records sharing an id winning, as with push.
+    def reindex
+      @records_by_id = @records.each_with_object({}) do |record, index|
+        index[record.id.to_s] = record if record.respond_to?(:id) && record.id.present?
+      end
     end
   end
 end

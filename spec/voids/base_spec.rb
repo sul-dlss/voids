@@ -57,6 +57,15 @@ RSpec.describe Voids::Base do
   end
 
   describe '#assign_attributes' do
+    it 'raises ActiveModel::UnknownAttributeError for an unknown attribute, as ActiveModel does' do
+      form_class = Class.new(described_class) { attribute :title, :string }
+
+      expect { form_class.new(title: 'ok', nope: 'x') }
+        .to raise_error(ActiveModel::UnknownAttributeError, /nope/)
+      expect { form_class.new(things_attributes: [{}]) }
+        .to raise_error(ActiveModel::UnknownAttributeError, /things_attributes/)
+    end
+
     it 'assigns multiple attributes' do
       form_class = Class.new(described_class) do
         attribute :title, :string

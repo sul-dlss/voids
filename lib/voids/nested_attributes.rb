@@ -5,6 +5,11 @@ module Voids
   module NestedAttributes
     extend ActiveSupport::Concern
 
+    # As in ActiveRecord, `reject_if: :all_blank` rejects attributes whose values, other than _destroy, are all blank.
+    REJECT_ALL_BLANK_PROC = proc do |attributes|
+      attributes.all? { |key, value| key.to_s == '_destroy' || value.blank? }
+    end
+
     included do
       class_attribute :nested_attributes_options, default: {}
     end
@@ -41,7 +46,8 @@ module Voids
     end
 
     def assign_nested_attributes_for_one_to_one_association(association_name, attributes)
-      return if attributes.blank?
+      # As in ActiveRecord, an empty hash builds an empty form; only nil leaves the association alone.
+      return if attributes.nil?
 
       association = self.class.associations[association_name.to_s]
       options = self.class.nested_attributes_options[association_name.to_s] || {}
@@ -54,6 +60,8 @@ module Voids
         return
       end
 
+      return if call_reject_if(association_name, attrs_hash)
+
       instance = public_send(association_name)
       attrs_without_destroy = attrs_hash.except('_destroy')
       if instance
@@ -65,11 +73,12 @@ module Voids
     end
 
     def assign_nested_attributes_for_collection_association(association_name, attributes)
+      options = self.class.nested_attributes_options[association_name.to_s] || {}
+      public_send(association_name).clear if options[:on_assign] == :replace
       return if attributes.blank?
 
       attributes_collection = attributes.is_a?(Hash) ? attributes.values : attributes
       association = self.class.associations[association_name.to_s]
-      options = self.class.nested_attributes_options[association_name.to_s] || {}
       association[:class_name].constantize
       collection = public_send(association_name)
       primary_key = (options[:primary_key] || association[:primary_key] || 'id').to_s
@@ -106,17 +115,14 @@ module Voids
     end
 
     def call_reject_if(association_name, attributes)
-      options = self.class.nested_attributes_options[association_name.to_s]
-      return false unless options
-
-      reject_if = options[:reject_if]
+      reject_if = self.class.nested_attributes_options.dig(association_name.to_s, :reject_if)
+      reject_if = REJECT_ALL_BLANK_PROC if reject_if == :all_blank
       return false unless reject_if
 
-      if reject_if.is_a?(Symbol)
-        method(reject_if).call(attributes)
-      else
-        reject_if.call(attributes)
-      end
+      return reject_if.call(attributes) unless reject_if.is_a?(Symbol)
+
+      # As in ActiveRecord, a method that takes no arguments is called without the attributes.
+      method(reject_if).arity.zero? ? send(reject_if) : send(reject_if, attributes)
     end
 
     def has_destroy_flag?(attributes)
