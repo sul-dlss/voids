@@ -150,4 +150,33 @@ RSpec.describe Voids::Normalization do
       end
     end
   end
+
+  describe '.normalizes_whitespace' do
+    it 'strips whitespace and turns blank values into nil' do
+      form_class.normalizes_whitespace :email, :name
+
+      expect(form_class.new(email: ' a@example.com ', name: '  ')).to have_attributes(email: 'a@example.com', name: nil)
+    end
+  end
+
+  describe '.normalizes_path' do
+    it 'strips whitespace, turns backslashes into slashes, and turns blank values into nil' do
+      form_class.normalizes_path :email, :name
+
+      form = form_class.new(email: ' \\\\dor\\staging/x ', name: ' ')
+
+      expect(form).to have_attributes(email: '//dor/staging/x', name: nil)
+    end
+  end
+
+  describe '.normalizes_array_compact_blank' do
+    it 'removes blank entries, such as the blank option a multiple select submits' do
+      array_form_class = Class.new(Voids::Base) do
+        attribute :tags, array: true
+        normalizes_array_compact_blank :tags
+      end
+
+      expect(array_form_class.new(tags: ['', 'maps', nil]).tags).to eq(['maps'])
+    end
+  end
 end

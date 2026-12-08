@@ -463,6 +463,14 @@ By default, normalization skips nil values. Override with `apply_to_nil: true`:
 normalizes :email, with: ->(email) { email || "default@example.com" }, apply_to_nil: true
 ```
 
+Shorthands cover common cases:
+
+```ruby
+normalizes_whitespace :title, :email   # strip; blank becomes nil
+normalizes_path :mount_path            # strip; backslashes become slashes; blank becomes nil
+normalizes_array_compact_blank :tags   # remove blank entries (e.g., a multiple select's blank option)
+```
+
 ### Callbacks
 
 Hook into the validation lifecycle:

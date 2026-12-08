@@ -17,6 +17,7 @@
 - Add opt-in `Voids::PermittedParams` (`permitted_params`, `immutable_attributes`, and `params_from(params, required:)`) for strong parameters in Rails apps, listing nested forms' params recursively.
 - Add `prunes_blank`, which removes blank (`empty?`) `has_many` rows before validation, optionally keeping them all when every row is blank (`keep_all_if_all_blank:`, a boolean or a proc evaluated on the form).
 - **Breaking (for `Voids::PermittedParams`):** only attributes declared with `array: true` are permitted as arrays; other untyped attributes are permitted as scalars. Voids now records `array: true`, which ActiveModel ignores. `permitted_params` also permits `_destroy` on nested forms whose association has `allow_destroy: true`.
+- Add `normalizes_whitespace`, `normalizes_path`, and `normalizes_array_compact_blank`, shorthands for common `normalizes` cases (from Argo B3).
 - Add opt-in `Voids::FormSerializer` (`require 'voids/form_serializer'`), an ActiveJob serializer that passes forms to jobs as their own class.
 - Fix `normalizes` sharing one registry across every class, so a normalizer declared in one class no longer replaces another class's normalizer for the same attribute name.
 

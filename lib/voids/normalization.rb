@@ -9,7 +9,8 @@ module Voids
       class_attribute :_normalizations, instance_writer: false, default: {}
     end
 
-    class_methods do
+    # Class methods (ActiveSupport::Concern extends including classes with these).
+    module ClassMethods
       def normalizes(*names, with:, apply_to_nil: false)
         names.each do |name|
           # Reassign rather than mutate so each class keeps its own registry.
@@ -20,6 +21,22 @@ module Voids
             super(normalized_value)
           end
         end
+      end
+
+      # Strips whitespace and turns blank values into nil.
+      def normalizes_whitespace(*names)
+        normalizes(*names, with: ->(value) { value.strip.presence })
+      end
+
+      # Strips whitespace, turns backslashes (e.g., in a path pasted from Windows) into forward
+      # slashes, and turns blank values into nil.
+      def normalizes_path(*names)
+        normalizes(*names, with: ->(value) { value.strip.tr('\\', '/').presence })
+      end
+
+      # Removes blank entries (e.g., the blank option a multiple select submits) from array attributes.
+      def normalizes_array_compact_blank(*names)
+        normalizes(*names, with: ->(value) { Array(value).compact_blank })
       end
 
       def normalize_value_for(name, value)
