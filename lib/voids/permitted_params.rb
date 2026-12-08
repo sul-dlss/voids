@@ -49,20 +49,23 @@ module Voids
 
       private
 
-      # Attributes without a type are assumed to be arrays (e.g., `attribute :tags, array: true`).
+      # Attributes declared with `array: true` are permitted as arrays.
       def user_editable_attributes
         (attribute_names.map(&:to_sym) - immutable_attributes.map(&:to_sym)).map do |attribute_name|
-          type_for_attribute(attribute_name).type.nil? ? { attribute_name => [] } : attribute_name
+          array_attribute_names.include?(attribute_name.to_s) ? { attribute_name => [] } : attribute_name
         end
       end
 
       # Nested forms that don't include PermittedParams aren't user-editable and are left out.
+      # `_destroy` is permitted where the association allows destroying nested forms.
       def nested_association_attributes
         associations.filter_map do |association_name, association|
           target_class = association[:class_name].constantize
           next unless target_class.respond_to?(:permitted_params)
 
-          { "#{association_name}_attributes": target_class.permitted_params }
+          nested_params = target_class.permitted_params
+          nested_params += [:_destroy] if nested_attributes_options.dig(association_name, :allow_destroy)
+          { "#{association_name}_attributes": nested_params }
         end
       end
 

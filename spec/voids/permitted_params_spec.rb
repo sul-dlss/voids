@@ -46,6 +46,43 @@ RSpec.describe Voids::PermittedParams do
     it 'leaves out immutable attributes and nested forms that do not permit params' do
       expect(GadgetForm.permitted_params.to_s).not_to include('druid', 'internal')
     end
+
+    it 'permits untyped attributes as scalars unless they are declared with array: true' do
+      form_class = Class.new(Voids::Base) do
+        include Voids::PermittedParams
+
+        attribute :upload
+        attribute :tags, array: true
+      end
+
+      expect(form_class.permitted_params).to eq([:upload, { tags: [] }])
+    end
+
+    it 'permits an array attribute as a scalar in a subclass that redeclares it without array: true' do
+      parent_class = Class.new(Voids::Base) do
+        include Voids::PermittedParams
+
+        attribute :tags, array: true
+      end
+      child_class = Class.new(parent_class) { attribute :tags, :string }
+
+      expect([child_class.permitted_params, parent_class.permitted_params]).to eq([[:tags], [{ tags: [] }]])
+    end
+
+    it 'leaves array: on typed attributes for ActiveModel to reject, as before' do
+      expect { Class.new(Voids::Base) { attribute :title, :string, array: false } }
+        .to raise_error(ArgumentError, /unknown keyword: :array/)
+    end
+
+    it 'permits _destroy on nested forms whose association allows destroying them' do
+      form_class = Class.new(Voids::Base) do
+        include Voids::PermittedParams
+
+        has_many :parts, allow_destroy: true
+      end
+
+      expect(form_class.permitted_params).to eq([{ parts_attributes: %i[label _destroy] }])
+    end
   end
 
   describe '.immutable_attributes' do

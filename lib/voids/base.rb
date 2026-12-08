@@ -5,6 +5,7 @@ module Voids
   class Base
     include ActiveModel::Model
     include ActiveModel::Attributes
+    include Voids::ArrayAttributes
     include ActiveModel::Validations
     include ActiveModel::Dirty
     include ActiveModel::Callbacks
@@ -15,6 +16,8 @@ module Voids
     include Voids::Prepopulation
 
     define_model_callbacks :validation
+
+    include Voids::BlankPruning
 
     def self.inherit_attributes_from(model_class, only: nil, except: nil)
       raise ArgumentError, 'cannot specify both :only and :except' if only && except

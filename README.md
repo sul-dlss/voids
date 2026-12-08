@@ -328,6 +328,19 @@ are all blank, for `has_many` and `has_one`:
 has_many :images, reject_if: :all_blank
 ```
 
+To keep blank rows on the form (e.g., ones `prepopulate!` added, so they redisplay) but drop
+them before validating, use `prunes_blank`. It removes rows whose `empty?` is true, in a
+`before_validation` callback that runs in declaration order with any others:
+
+```ruby
+has_many :keywords
+prunes_blank :keywords                              # always
+prunes_blank :keywords, keep_all_if_all_blank: true # unless all are blank, so presence validations report them
+prunes_blank :contact_emails, keep_all_if_all_blank: -> { works_contact_email.blank? } # evaluated on the form
+```
+
+Override `empty?` on a nested form to change what counts as blank.
+
 Use `primary_key` option for non-id identifiers:
 
 ```ruby
@@ -574,7 +587,9 @@ PostForm.new(PostForm.params_from(params, required: true))
 ```
 
 `params_from` uses `permit` rather than `expect`, which drops the indexed nested hashes that
-`fields_for` submits. Attributes without a type are assumed to be arrays.
+`fields_for` submits. Attributes declared with `array: true` (which Voids records, though
+ActiveModel ignores it) are permitted as arrays, and nested forms whose association has
+`allow_destroy: true` also permit `_destroy`.
 
 #### passing forms to jobs
 
