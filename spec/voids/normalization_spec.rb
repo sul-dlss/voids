@@ -40,6 +40,37 @@ RSpec.describe Voids::Normalization do
       end
     end
 
+    describe 'in more than one class' do
+      it 'keeps each class its own normalizer for the same attribute' do
+        downcasing_class = Class.new(Voids::Base) do
+          attribute :email, :string
+          normalizes :email, with: :downcase
+        end
+        upcasing_class = Class.new(Voids::Base) do
+          attribute :email, :string
+          normalizes :email, with: :upcase
+        end
+
+        expect(downcasing_class.new(email: 'Test@Example.com').email).to eq('test@example.com')
+        expect(upcasing_class.new(email: 'Test@Example.com').email).to eq('TEST@EXAMPLE.COM')
+      end
+
+      it 'inherits normalizers without sharing new ones with the parent' do
+        parent_class = Class.new(Voids::Base) do
+          attribute :email, :string
+          attribute :name, :string
+          normalizes :email, with: :downcase
+        end
+        child_class = Class.new(parent_class) do
+          normalizes :name, with: :strip
+        end
+
+        expect(child_class.new(email: 'A@B.C', name: ' Ada ').attributes)
+          .to include('email' => 'a@b.c', 'name' => 'Ada')
+        expect(parent_class.new(name: ' Ada ').name).to eq(' Ada ')
+      end
+    end
+
     describe 'with symbol normalizer' do
       it 'calls the method on the value' do
         form_class.normalizes :email, with: :downcase
@@ -117,6 +148,35 @@ RSpec.describe Voids::Normalization do
 
         expect(form.email).to eq('test@example.com')
       end
+    end
+  end
+
+  describe '.normalizes_whitespace' do
+    it 'strips whitespace and turns blank values into nil' do
+      form_class.normalizes_whitespace :email, :name
+
+      expect(form_class.new(email: ' a@example.com ', name: '  ')).to have_attributes(email: 'a@example.com', name: nil)
+    end
+  end
+
+  describe '.normalizes_path' do
+    it 'strips whitespace, turns backslashes into slashes, and turns blank values into nil' do
+      form_class.normalizes_path :email, :name
+
+      form = form_class.new(email: ' \\\\dor\\staging/x ', name: ' ')
+
+      expect(form).to have_attributes(email: '//dor/staging/x', name: nil)
+    end
+  end
+
+  describe '.normalizes_array_compact_blank' do
+    it 'removes blank entries, such as the blank option a multiple select submits' do
+      array_form_class = Class.new(Voids::Base) do
+        attribute :tags, array: true
+        normalizes_array_compact_blank :tags
+      end
+
+      expect(array_form_class.new(tags: ['', 'maps', nil]).tags).to eq(['maps'])
     end
   end
 end

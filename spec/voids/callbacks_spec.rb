@@ -19,6 +19,23 @@ RSpec.describe 'Callbacks' do
     expect(form.title).to eq('hello')
   end
 
+  it 'runs before_validation callbacks and nested validation through validate' do
+    stub_const('ItemForm', Class.new(Voids::Base) do
+      attribute :name, :string
+      validates :name, presence: true
+    end)
+    form_class = Class.new(Voids::Base) do
+      attribute :title, :string
+      has_many :items
+      before_validation { self.title = title.strip }
+    end
+    form = form_class.new(title: ' hi ', items_attributes: [{ name: '' }])
+
+    expect(form.validate).to be(false)
+    expect(form.title).to eq('hi')
+    expect(form.errors.attribute_names).to include(:'items[0].name')
+  end
+
   it 'runs after_validation callback' do
     callback_ran = false
 

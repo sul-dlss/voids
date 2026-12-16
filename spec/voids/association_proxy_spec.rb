@@ -260,4 +260,60 @@ RSpec.describe Voids::AssociationProxy do
       it { is_expected.not_to be_valid }
     end
   end
+
+  describe 'collection methods, as on ActiveRecord collections' do
+    let(:proxy) { described_class.new('ItemForm') }
+    let!(:one) { proxy.new(url: 'one') }
+    let!(:two) { proxy.new(url: 'two') }
+    let!(:three) { proxy.new(url: 'three') }
+
+    it 'subtracts records, returning an array' do
+      expect(proxy - [two]).to eq([one, three])
+    end
+
+    it 'combines with +, &, and |, returning arrays' do
+      expect(proxy + [one]).to eq([one, two, three, one])
+      expect(proxy & [three, one]).to eq([one, three])
+      expect(proxy | [one]).to eq([one, two, three])
+    end
+
+    it 'deletes records from the collection, returning them' do
+      expect(proxy.delete(one, three)).to eq([one, three])
+      expect(proxy.to_a).to eq([two])
+    end
+
+    it 'returns the last record or records' do
+      expect(proxy.last).to be(three)
+      expect(proxy.last(2)).to eq([two, three])
+    end
+
+    it 'rejects operands that are not arrays, as ActiveRecord collections do' do
+      expect { proxy - nil }.to raise_error(TypeError)
+      expect { proxy - one }.to raise_error(TypeError)
+      expect(proxy - described_class.new('ItemForm').push(two)).to eq([one, three])
+    end
+
+    it 'keeps finding a surviving record by id after deleting another with the same id' do
+      stub_const('IdentifiedForm', Class.new(Voids::Base) { attribute :id, :integer })
+      identified = described_class.new('IdentifiedForm')
+      first = identified.new(id: 1)
+      second = identified.new(id: 1)
+      copy = identified.dup
+
+      copy.delete(second)
+
+      expect(copy.find_by_id(1)).to be(first)
+      expect(identified.find_by_id(1)).to be(second)
+    end
+
+    it 'makes a copy with its own records when duplicated' do
+      copy = proxy.dup
+
+      copy << ItemForm.new(url: 'four')
+      copy.delete(one)
+
+      expect(proxy.map(&:url)).to eq(%w[one two three])
+      expect(copy.map(&:url)).to eq(%w[two three four])
+    end
+  end
 end
