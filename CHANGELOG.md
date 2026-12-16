@@ -2,7 +2,7 @@
 
 - ...
 
-# [4.0.0] - Unreleased
+# [4.0.0] - 2026-12-16
 
 - **Breaking:** building a form no longer evaluates default procs nobody has read. `changes_applied` (run by `new` and `assign_attributes`) used to materialize every attribute, so a default such as `-> { SecureRandom.uuid }` ran on every `new`. Defaults are now evaluated once, when first read. Dirty tracking is otherwise unchanged.
 - Add `prepopulate:` (`has_many`: `true` or a minimum row count; `has_one`: `true`; `false` for either turns it off) and `#prepopulate!`, which builds blank nested forms for rendering and recurses into nested forms.
